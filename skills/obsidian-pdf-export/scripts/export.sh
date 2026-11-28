@@ -1,7 +1,7 @@
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 set -euo pipefail
 
-TARGET=""
+TARGETS=()
 MODE="separate"
 OUTPUT_DIR=""
 OUTPUT_NAME=""
@@ -10,7 +10,7 @@ TIMEOUT=180
 
 while getopts "t:m:d:n:o:T:" opt; do
   case "$opt" in
-    t) TARGET="$OPTARG" ;;
+    t) TARGETS+=("$OPTARG") ;;
     m) MODE="$OPTARG" ;;
     d) OUTPUT_DIR="$OPTARG" ;;
     n) OUTPUT_NAME="$OPTARG" ;;
@@ -20,8 +20,8 @@ while getopts "t:m:d:n:o:T:" opt; do
   esac
 done
 
-if [[ -z "$TARGET" ]]; then
-  echo "Usage: $0 -t <target> [-m separate|merged] [-d outputDir] [-n outputName] [-o optionsJson] [-T timeoutSeconds]" >&2
+if [[ ${#TARGETS[@]} -eq 0 ]]; then
+  echo "Usage: $0 -t <target> [-t <target2> ...] [-m separate|merged] [-d outputDir] [-n outputName] [-o optionsJson] [-T timeoutSeconds]" >&2
   exit 1
 fi
 
@@ -29,11 +29,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_DIR="$(dirname "$SCRIPT_DIR")"
 SETTINGS_PATH="$SKILL_DIR/pdf-export-settings.json"
 
-python3 - "$SETTINGS_PATH" "$TARGET" "$MODE" "$OUTPUT_DIR" "$OUTPUT_NAME" "$OPTIONS_JSON" "$TIMEOUT" <<'PYEOF'
+python3 - "$SETTINGS_PATH" "$MODE" "$OUTPUT_DIR" "$OUTPUT_NAME" "$OPTIONS_JSON" "$TIMEOUT" "${TARGETS[@]}" <<'PYEOF'
 import json, os, sys, time, subprocess, shutil
 from pathlib import Path
 
-settings_path, target, mode, out_dir, out_name, opts_json, timeout_s = sys.argv[1:]
+settings_path, mode, out_dir, out_name, opts_json, timeout_s = sys.argv[1:7]
+targets = sys.argv[7:]
 timeout_s = int(timeout_s)
 
 with open(settings_path, "r", encoding="utf-8") as f:
@@ -52,10 +53,11 @@ if not vault or not os.path.isdir(vault):
     raise SystemExit(f"Vault path not found: {vault}")
 
 vault_path = Path(vault)
-candidate = vault_path / target
-if candidate.exists():
-    item = candidate
-else:
+
+def resolve(target):
+    candidate = vault_path / target
+    if candidate.exists():
+        return candidate
     t_low = target.lower()
     matches = []
     for p in vault_path.rglob("*"):
@@ -70,17 +72,16 @@ else:
     if len(matches) > 1:
         exact = [p for p in matches if p.stem.lower() == t_low or p.name.lower() == t_low]
         if len(exact) == 1:
-            item = exact[0]
-        else:
-            print("MULTIPLE_MATCHES:")
-            for m in matches:
-                print("- " + m.relative_to(vault_path).as_posix())
-            sys.exit(2)
-    else:
-        item = matches[0]
+            return exact[0]
+        print("MULTIPLE_MATCHES:")
+        for m in matches:
+            print("- " + m.relative_to(vault_path).as_posix())
+        sys.exit(2)
+    return matches[0]
 
-rel_path = item.relative_to(vault_path).as_posix()
-print(f"Resolved: {rel_path} (IsDir: {item.is_dir()})")
+items = [resolve(t) for t in targets]
+rel_paths = [i.relative_to(vault_path).as_posix() for i in items]
+print(f"Resolved: {', '.join(rel_paths)}")
 
 # Enable plugin if missing
 cp_path = vault_path / ".obsidian" / "community-plugins.json"
@@ -96,15 +97,39 @@ options = dict(settings["options"])
 if opts_json:
     options.update(json.loads(opts_json))
 
-final_out_dir = out_dir or (f"{settings['cli']['defaultOutputDir']}/{item.name}" if item.is_dir() else settings["cli"]["defaultOutputDir"])
-
-if item.is_dir():
-    task = {"type": "folder", "folderPath": rel_path, "mode": mode, "outputDir": final_out_dir}
+# Merged exports always go to the root of the output dir (no subfolder per folder name)
+if out_dir:
+    final_out_dir = out_dir
+elif len(items) == 1 and items[0].is_dir() and mode == "separate":
+    final_out_dir = f"{settings['cli']['defaultOutputDir']}/{items[0].name}"
 else:
-    task = {"type": "note", "notePath": rel_path, "outputDir": final_out_dir, "outputName": out_name or item.stem}
+    final_out_dir = settings["cli"]["defaultOutputDir"]
+
+tasks = []
+if len(items) > 1:
+    if mode != "merged":
+        # Multi-target with separate mode: one task per item
+        for i, item in enumerate(items):
+            if item.is_dir():
+                tasks.append({"type": "folder", "folderPath": rel_paths[i], "mode": "separate", "outputDir": final_out_dir})
+            else:
+                tasks.append({"type": "note", "notePath": rel_paths[i], "outputDir": final_out_dir, "outputName": item.stem})
+    else:
+        # Multi-target merged: single merge task with all note paths
+        note_targets = [rel_paths[i] for i, item in enumerate(items) if not item.is_dir()]
+        tasks.append({
+            "type": "merge",
+            "notes": note_targets,
+            "outputDir": final_out_dir,
+            "outputName": out_name or "Merged Notes",
+        })
+elif items[0].is_dir():
+    tasks.append({"type": "folder", "folderPath": rel_paths[0], "mode": mode, "outputDir": final_out_dir})
+else:
+    tasks.append({"type": "note", "notePath": rel_paths[0], "outputDir": final_out_dir, "outputName": out_name or items[0].stem})
 
 job_id = time.strftime("agent-%Y%m%d-%H%M%S")
-job = {"jobId": job_id, "openResult": False, "options": options, "tasks": [task]}
+job = {"jobId": job_id, "openResult": False, "options": options, "tasks": tasks}
 
 plugin_dir = vault_path / ".obsidian" / "plugins" / "markdown-to-pdf-mobile"
 job_path = plugin_dir / "export-job.json"

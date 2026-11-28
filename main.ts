@@ -92,7 +92,7 @@ interface AutomationTaskResult {
 
 interface AutomationJobResult {
     jobId: string;
-    status: 'running' | 'completed' | 'partial' | 'failed';
+    status: 'running' | 'paused' | 'completed' | 'partial' | 'failed' | 'cancelled';
     startedAt: string;
     updatedAt: string;
     finishedAt?: string;
@@ -690,6 +690,41 @@ export default class PdfPlugin extends Plugin {
                 id: 'run-automation-job',
                 name: 'Run queued automation export job (export-job.json)',
                 callback: () => { void this.runAutomationJob(); }
+            });
+            this.addCommand({
+                id: 'delete-automation-job',
+                name: 'Delete queued automation export job (export-job.json)',
+                callback: () => { void this.deleteAutomationJobFile(); }
+            });
+            this.addCommand({
+                id: 'resume-paused-pdf-export',
+                name: 'Resume paused PDF export',
+                callback: () => {
+                    this.lastPausedNotice?.hide();
+                    this.lastPausedNotice = null;
+                    if (this.lastPausedResumeAction) {
+                        const fn = this.lastPausedResumeAction;
+                        this.lastPausedResumeAction = null;
+                        fn();
+                    } else {
+                        void this.runAutomationJob();
+                    }
+                }
+            });
+            this.addCommand({
+                id: 'export-multiple-notes-separate-pdfs',
+                name: 'Export multiple notes as separate PDFs',
+                callback: () => {
+                    const active = this.getTargetMarkdownFile();
+                    new MultiNoteMergeModal(this.app, this, {
+                        initialFiles: active ? [active] : [],
+                        defaultOutputName: 'Notes',
+                        defaultOutputDir: (this.settings.folderExportPath || this.settings.defaultExportPath || '').trim().replace(/^\/+|\/+$/g, ''),
+                        title: 'Export multiple notes as separate PDFs',
+                        folderScopeMode: false,
+                        separateMode: true
+                    }).open();
+                }
             });
             this.addCommand({
                 id: 'clear-pdf-export-queue',
@@ -13643,7 +13678,14 @@ export default class PdfPlugin extends Plugin {
                 const progress = this.createBatchProgressNotice(
                     `Exporting "${file.basename}"`,
                     1,
-                    () => ctrl.cancel()
+                    () => {
+                        ctrl.cancel();
+                    },
+                    {
+                        onDelete: () => {
+                            ctrl.cancel();
+                        }
+                    }
                 );
                 try {
                     progress.update(0, 'Generating PDF...', 'Starting...');
@@ -13663,7 +13705,9 @@ export default class PdfPlugin extends Plugin {
                     const elapsedMs = progress.getElapsedMs();
                     if (ctrl.isCancelled()) {
                         progress.hide();
-                        new Notice(`PDF export stopped (${this.formatDurationShort(elapsedMs)}).`);
+                        this.lastPausedResumeAction = null;
+                        this.clearWorkQueue(false);
+                        new Notice(`Export of "${file.basename}" deleted.`);
                         return;
                     }
                     if (!pdfOutput) return;
@@ -14157,7 +14201,11 @@ export default class PdfPlugin extends Plugin {
     private createBatchProgressNotice(
         title: string,
         totalSteps: number,
-        onStop: () => void
+        onStop: () => void,
+        options?: {
+            onPause?: () => void;
+            onDelete?: () => void;
+        }
     ): {
         update: (completedSteps: number, detail: string, subStatus?: string) => void;
         setTitle: (newTitle: string) => void;
@@ -14188,20 +14236,63 @@ export default class PdfPlugin extends Plugin {
             text: `0 / ${currentTotalSteps}`
         });
 
-        const stopBtn = footer.createEl('button', {
-            cls: 'mod-warning pdf-batch-notice-stop-btn',
-            attr: { type: 'button' }
-        });
-        const stopIcon = stopBtn.createSpan({ cls: 'pdf-batch-notice-icon' });
-        setIcon(stopIcon, 'square');
-        const stopLabel = stopBtn.createSpan({ text: 'Stop' });
-        stopBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            stopBtn.disabled = true;
-            stopLabel.textContent = 'Stopping...';
-            onStop();
-        });
+        const actionsWrap = footer.createDiv({ cls: 'pdf-batch-notice-actions' });
+        const allActionBtns: HTMLButtonElement[] = [];
+        const disableAllActions = () => {
+            for (const b of allActionBtns) b.disabled = true;
+        };
+
+        if (options?.onPause) {
+            const pauseBtn = actionsWrap.createEl('button', {
+                cls: 'pdf-batch-notice-stop-btn',
+                attr: { type: 'button', title: 'Pause export (can be resumed later)' }
+            });
+            allActionBtns.push(pauseBtn);
+            const pauseIcon = pauseBtn.createSpan({ cls: 'pdf-batch-notice-icon' });
+            setIcon(pauseIcon, 'pause');
+            const pauseLabel = pauseBtn.createSpan({ text: 'Pause' });
+            pauseBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                disableAllActions();
+                pauseLabel.textContent = 'Pausing...';
+                options.onPause?.();
+            });
+        }
+
+        if (options?.onDelete) {
+            const deleteBtn = actionsWrap.createEl('button', {
+                cls: 'mod-warning pdf-batch-notice-stop-btn',
+                attr: { type: 'button', title: 'Delete queued job permanently' }
+            });
+            allActionBtns.push(deleteBtn);
+            const deleteIcon = deleteBtn.createSpan({ cls: 'pdf-batch-notice-icon' });
+            setIcon(deleteIcon, 'trash-2');
+            const deleteLabel = deleteBtn.createSpan({ text: 'Delete' });
+            deleteBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                disableAllActions();
+                deleteLabel.textContent = 'Deleting...';
+                options.onDelete?.();
+            });
+        } else {
+            const stopBtn = actionsWrap.createEl('button', {
+                cls: 'mod-warning pdf-batch-notice-stop-btn',
+                attr: { type: 'button' }
+            });
+            allActionBtns.push(stopBtn);
+            const stopIcon = stopBtn.createSpan({ cls: 'pdf-batch-notice-icon' });
+            setIcon(stopIcon, 'square');
+            const stopLabel = stopBtn.createSpan({ text: 'Stop' });
+            stopBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                disableAllActions();
+                stopLabel.textContent = 'Stopping...';
+                onStop();
+            });
+        }
 
         // Live queue indicator row (only shown when additional exports/previews are waiting in the queue)
         const queueRow = root.createDiv({ cls: 'pdf-batch-notice-queue-row' });
@@ -14268,7 +14359,93 @@ export default class PdfPlugin extends Plugin {
         };
     }
 
-    async exportFolderToPdfs(sourceFolder: TFolder): Promise<void> {
+    private lastPausedResumeAction: (() => void) | null = null;
+    private lastPausedNotice: Notice | null = null;
+
+    private showPausedExportNotice(
+        message: string,
+        onResume: () => void,
+        onDelete?: () => void
+    ): void {
+        this.lastPausedNotice?.hide();
+        this.lastPausedResumeAction = onResume;
+        const frag = activeDocument.createDocumentFragment();
+        const wrap = createDiv({ cls: 'pdf-batch-notice-root' });
+        wrap.createDiv({ cls: 'pdf-batch-notice-detail', text: message });
+        const row = wrap.createDiv({ cls: 'pdf-batch-notice-actions' });
+
+        const resumeBtn = row.createEl('button', {
+            cls: 'mod-cta pdf-batch-notice-stop-btn',
+            attr: { type: 'button' }
+        });
+        const resumeIcon = resumeBtn.createSpan({ cls: 'pdf-batch-notice-icon' });
+        setIcon(resumeIcon, 'play');
+        resumeBtn.createSpan({ text: 'Resume' });
+        let notice: Notice | null = null;
+        resumeBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            notice?.hide();
+            this.lastPausedNotice = null;
+            this.lastPausedResumeAction = null;
+            onResume();
+        });
+
+        if (onDelete) {
+            const delBtn = row.createEl('button', {
+                cls: 'mod-warning pdf-batch-notice-stop-btn',
+                attr: { type: 'button' }
+            });
+            const delIcon = delBtn.createSpan({ cls: 'pdf-batch-notice-icon' });
+            setIcon(delIcon, 'trash-2');
+            delBtn.createSpan({ text: 'Delete' });
+            delBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                notice?.hide();
+                this.lastPausedNotice = null;
+                this.lastPausedResumeAction = null;
+                onDelete();
+            });
+        }
+
+        frag.appendChild(wrap);
+        notice = new Notice(frag, 0);
+        this.lastPausedNotice = notice;
+    }
+
+    async deleteAutomationJobFile(): Promise<void> {
+        const { jobPath, resultPath } = this.getAutomationPaths();
+        try {
+            const exists = await this.app.vault.adapter.exists(jobPath);
+            if (!exists) {
+                new Notice('No queued export-job.json found.');
+                return;
+            }
+            await this.app.vault.adapter.remove(jobPath);
+            if (await this.app.vault.adapter.exists(resultPath)) {
+                try {
+                    const raw = await this.app.vault.adapter.read(resultPath);
+                    const parsed = JSON.parse(raw) as AutomationJobResult;
+                    if (parsed && (parsed.status === 'running' || parsed.status === 'paused')) {
+                        parsed.status = 'cancelled';
+                        parsed.error = 'Deleted by user';
+                        parsed.updatedAt = new Date().toISOString();
+                        parsed.finishedAt = parsed.updatedAt;
+                        await this.app.vault.adapter.write(resultPath, JSON.stringify(parsed, null, 2));
+                    }
+                } catch {
+                    // Ignore corrupt result file
+                }
+            }
+            new Notice('Deleted queued automation export job (export-job.json).');
+        } catch (e) {
+            console.error('Failed to delete export-job.json:', e);
+            new Notice('Failed to delete export-job.json: ' + String(e));
+        }
+    }
+
+    async exportFolderToPdfs(sourceFolder: TFolder, options?: { skipExisting?: boolean }): Promise<void> {
         const isRoot = sourceFolder.isRoot() || sourceFolder.path === '' || sourceFolder.path === '/';
         const folderName = isRoot ? (this.app.vault.getName() || 'Vault') : sourceFolder.name;
         const sourcePrefix = isRoot ? '' : sourceFolder.path.replace(/^\/+|\/+$/g, '');
@@ -14304,10 +14481,24 @@ export default class PdfPlugin extends Plugin {
                 let successCount = 0;
                 const failedFiles: string[] = [];
 
+                let cancelMode: 'pause' | 'delete' = 'pause';
                 const progress = this.createBatchProgressNotice(
                     `Exporting "${folderName}" to PDF files`,
                     total,
-                    () => ctrl.cancel()
+                    () => {
+                        cancelMode = 'pause';
+                        ctrl.cancel();
+                    },
+                    {
+                        onPause: () => {
+                            cancelMode = 'pause';
+                            ctrl.cancel();
+                        },
+                        onDelete: () => {
+                            cancelMode = 'delete';
+                            ctrl.cancel();
+                        }
+                    }
                 );
 
                 let elapsedMs: number;
@@ -14324,6 +14515,13 @@ export default class PdfPlugin extends Plugin {
 
                         const buildSubStatus = () =>
                             `Saved: ${successCount}${failedFiles.length > 0 ? ` · Failed: ${failedFiles.length}` : ''} / ${total}`;
+
+                        const pdfPath = `${targetDir}/${mdFile.basename}.pdf`;
+                        if (options?.skipExisting && await this.app.vault.adapter.exists(pdfPath)) {
+                            successCount++;
+                            progress.update(i + 1, `${i + 1}/${total}: Skipped existing ${mdFile.basename}.pdf`, buildSubStatus());
+                            continue;
+                        }
 
                         progress.update(i, `${i + 1}/${total}: ${relPath}`, buildSubStatus());
                         const noteStartMs = performance.now();
@@ -14379,11 +14577,20 @@ export default class PdfPlugin extends Plugin {
 
                 const timeText = this.formatDurationShort(elapsedMs);
                 if (ctrl.isCancelled()) {
-                    const skipped = Math.max(0, total - successCount - failedFiles.length);
-                    new Notice(
-                        `Folder export stopped (${timeText}): ${successCount}/${total} PDF${successCount === 1 ? '' : 's'} saved to ${outputRoot} (${skipped} skipped${failedFiles.length > 0 ? `, ${failedFiles.length} failed` : ''})`,
-                        9000
-                    );
+                    if (cancelMode === 'pause') {
+                        this.showPausedExportNotice(
+                            `Paused "${folderName}" export (${successCount}/${total} saved).`,
+                            () => { void this.exportFolderToPdfs(sourceFolder, { skipExisting: true }); },
+                            () => {
+                                this.lastPausedResumeAction = null;
+                                new Notice(`Folder export deleted. ${successCount} already-saved PDF${successCount === 1 ? '' : 's'} kept in ${outputRoot}.`, 6000);
+                            }
+                        );
+                    } else {
+                        this.lastPausedResumeAction = null;
+                        this.clearWorkQueue(false);
+                        new Notice(`Folder export deleted (${timeText}). ${successCount} already-saved PDF${successCount === 1 ? '' : 's'} kept in ${outputRoot}.`, 6000);
+                    }
                 } else if (failedFiles.length === 0) {
                     new Notice(`Exported ${successCount} PDF${successCount === 1 ? '' : 's'} to ${outputRoot} (${timeText})`, 6000);
                 } else {
@@ -14442,6 +14649,111 @@ export default class PdfPlugin extends Plugin {
      * between notes, each note as a top-level chapter in the PDF Document Outline and Page 1 Index,
      * unified page numbering, per-note footnote `{title}`, and cross-note clickable links.
      */
+    async exportMultipleNotesToPdfs(files: TFile[], outputDir: string, options?: { skipExisting?: boolean }): Promise<void> {
+        if (!files || files.length === 0) {
+            new Notice('Please select at least one Markdown note to export.');
+            return;
+        }
+        const fileList = [...files];
+        const normalizedDir = (outputDir || '').trim().replace(/^\/+|\/+$/g, '');
+
+        const { promise } = this.enqueueWorkJob({
+            kind: 'folder',
+            label: `Notes (${fileList.length})`,
+            notifyIfQueued: true,
+            run: async (ctrl) => {
+                const activeFiles = fileList.filter(f => !!this.app.vault.getAbstractFileByPath(f.path));
+                if (activeFiles.length === 0) {
+                    new Notice('Export failed: none of the selected notes still exist.');
+                    return;
+                }
+                const total = activeFiles.length;
+                let successCount = 0;
+                const failedFiles: string[] = [];
+                let cancelMode: 'pause' | 'delete' = 'pause';
+                const progress = this.createBatchProgressNotice(
+                    `Exporting ${total} note${total === 1 ? '' : 's'} to PDF`,
+                    total,
+                    () => {
+                        cancelMode = 'pause';
+                        ctrl.cancel();
+                    },
+                    {
+                        onPause: () => {
+                            cancelMode = 'pause';
+                            ctrl.cancel();
+                        },
+                        onDelete: () => {
+                            cancelMode = 'delete';
+                            ctrl.cancel();
+                        }
+                    }
+                );
+
+                try {
+                    for (let i = 0; i < total; i++) {
+                        if (ctrl.isCancelled()) break;
+                        const mdFile = activeFiles[i];
+                        const pdfPath = normalizedDir ? `${normalizedDir}/${mdFile.basename}.pdf` : `${mdFile.basename}.pdf`;
+                        const buildSubStatus = () =>
+                            `Saved: ${successCount}${failedFiles.length > 0 ? ` · Failed: ${failedFiles.length}` : ''} / ${total}`;
+
+                        if (options?.skipExisting && await this.app.vault.adapter.exists(pdfPath)) {
+                            successCount++;
+                            progress.update(i + 1, `${i + 1}/${total}: Skipped existing ${mdFile.basename}.pdf`, buildSubStatus());
+                            continue;
+                        }
+
+                        progress.update(i, `${i + 1}/${total}: ${mdFile.basename}`, buildSubStatus());
+                        try {
+                            const pdfOutput = await this.generatePdfData(mdFile, false, {
+                                isPreview: false,
+                                ignorePageBreaks: true,
+                                suppressFontNotice: true,
+                                shouldCancel: () => ctrl.isCancelled()
+                            });
+                            if (ctrl.isCancelled()) break;
+                            if (!pdfOutput) {
+                                failedFiles.push(mdFile.path);
+                                continue;
+                            }
+                            if (normalizedDir) await this.ensureFolderPath(normalizedDir);
+                            await this.app.vault.adapter.writeBinary(pdfPath, pdfOutput);
+                            successCount++;
+                            progress.update(i + 1, `${i + 1}/${total}: Saved ${mdFile.basename}.pdf`, buildSubStatus());
+                        } catch (e) {
+                            console.error(`Error exporting "${mdFile.path}" to PDF:`, e);
+                            failedFiles.push(mdFile.path);
+                        }
+                    }
+                } finally {
+                    progress.hide();
+                }
+
+                if (ctrl.isCancelled()) {
+                    if (cancelMode === 'pause') {
+                        this.showPausedExportNotice(
+                            `Paused multi-note export (${successCount}/${total} saved).`,
+                            () => { void this.exportMultipleNotesToPdfs(fileList, normalizedDir, { skipExisting: true }); },
+                            () => {
+                                this.lastPausedResumeAction = null;
+                                this.clearWorkQueue(false);
+                                new Notice(`Multi-note export deleted. ${successCount} already-saved PDF${successCount === 1 ? '' : 's'} kept.`, 6000);
+                            }
+                        );
+                    } else {
+                        this.lastPausedResumeAction = null;
+                        this.clearWorkQueue(false);
+                        new Notice(`Multi-note export deleted. ${successCount} already-saved PDF${successCount === 1 ? '' : 's'} kept.`, 6000);
+                    }
+                } else {
+                    new Notice(`Exported ${successCount}/${total} PDF${successCount === 1 ? '' : 's'}${normalizedDir ? ` to ${normalizedDir}` : ''}.`, 6000);
+                }
+            }
+        });
+        await promise;
+    }
+
     async exportMergedPdf(files: TFile[], outputTitle: string, outputDir: string): Promise<void> {
         if (!files || files.length === 0) {
             new Notice('Please select at least one Markdown note to merge.');
@@ -14470,7 +14782,13 @@ export default class PdfPlugin extends Plugin {
                 const progress = this.createBatchProgressNotice(
                     `Merging "${safeBaseName}" (${total} note${total === 1 ? '' : 's'})`,
                     total,
-                    () => ctrl.cancel()
+                    () => ctrl.cancel(),
+                    {
+                        onDelete: () => {
+                            this.clearWorkQueue(false);
+                            ctrl.cancel();
+                        }
+                    }
                 );
 
                 let completedNotes = 0;
@@ -15186,10 +15504,34 @@ export default class PdfPlugin extends Plugin {
                 }
 
                 const isMultiTask = spec.tasks.length > 1;
+                let cancelMode: 'pause' | 'delete' = 'pause';
+                const isResumableJob = spec.tasks.some(t => t.type === 'notes' || (t.type === 'folder' && t.mode !== 'merged')) || spec.tasks.length > 1;
                 const progress = this.createBatchProgressNotice(
                     'Automation PDF export',
                     spec.tasks.length,
-                    () => ctrl.cancel()
+                    () => {
+                        cancelMode = isResumableJob ? 'pause' : 'delete';
+                        ctrl.cancel();
+                    },
+                    !inlineSpec
+                        ? (isResumableJob
+                            ? {
+                                onPause: () => {
+                                    cancelMode = 'pause';
+                                    ctrl.cancel();
+                                },
+                                onDelete: () => {
+                                    cancelMode = 'delete';
+                                    ctrl.cancel();
+                                }
+                            }
+                            : {
+                                onDelete: () => {
+                                    cancelMode = 'delete';
+                                    ctrl.cancel();
+                                }
+                            })
+                        : undefined
                 );
                 const globalBackup = this.applyTemporaryAutomationOptions(spec.options);
                 const perf = this.getDevicePerfProfile();
@@ -15337,6 +15679,13 @@ export default class PdfPlugin extends Plugin {
                                         const lastSlash = relPath.lastIndexOf('/');
                                         const relDir = lastSlash >= 0 ? relPath.slice(0, lastSlash) : '';
                                         const targetDir = relDir ? `${outputRoot}/${relDir}` : outputRoot;
+                                        const pdfPath = `${targetDir}/${mdFile.basename}.pdf`;
+                                        if (await this.app.vault.adapter.exists(pdfPath)) {
+                                            taskResult.outputs.push(pdfPath);
+                                            successCount++;
+                                            progress.update(fi + 1, `${fi + 1}/${totalNotes}: Skipped existing ${mdFile.basename}.pdf`, buildSubStatus());
+                                            continue;
+                                        }
                                         progress.update(fi, `${fi + 1}/${totalNotes}: ${relPath}`, buildSubStatus());
                                         const noteStartMs = performance.now();
                                         try {
@@ -15386,6 +15735,67 @@ export default class PdfPlugin extends Plugin {
                                         throw new Error(`All ${totalNotes} notes failed in folder "${folder.path || '/'}"`);
                                     }
                                 }
+                            } else if (task.type === 'notes') {
+                                const rawNotes = Array.isArray(task.notes) ? task.notes : [];
+                                const resolvedFiles: TFile[] = [];
+                                const missing: string[] = [];
+                                for (const p of rawNotes) {
+                                    const f = this.resolveAutomationNoteFile(p);
+                                    if (f) resolvedFiles.push(f);
+                                    else missing.push(p);
+                                }
+                                if (resolvedFiles.length === 0) {
+                                    throw new Error(`No valid notes found (${missing.join(', ')})`);
+                                }
+                                const safeOutDir = task.outputDir !== undefined
+                                    ? this.sanitizeAutomationVaultPath(task.outputDir, true)
+                                    : (this.settings.folderExportPath || this.settings.defaultExportPath || '').trim().replace(/^\/+|\/+$/g, '');
+                                if (safeOutDir === null) throw new Error(`Invalid outputDir: ${task.outputDir}`);
+                                const totalNotes = resolvedFiles.length;
+                                let successCount = 0;
+                                const failed: string[] = [...missing];
+                                const buildSubStatus = () =>
+                                    `Saved: ${successCount}${failed.length > 0 ? ` · Failed: ${failed.length}` : ''} / ${totalNotes}`;
+
+                                progress.setTitle(`${taskPrefix}Exporting ${totalNotes} notes to PDF`);
+                                progress.setTotal(totalNotes);
+                                progress.update(0, `Preparing (0/${totalNotes})...`, buildSubStatus());
+
+                                for (let ni = 0; ni < totalNotes; ni++) {
+                                    if (ctrl.isCancelled()) break;
+                                    const mdFile = resolvedFiles[ni];
+                                    const pdfPath = safeOutDir ? `${safeOutDir}/${mdFile.basename}.pdf` : `${mdFile.basename}.pdf`;
+                                    if (await this.app.vault.adapter.exists(pdfPath)) {
+                                        taskResult.outputs.push(pdfPath);
+                                        successCount++;
+                                        progress.update(ni + 1, `${ni + 1}/${totalNotes}: Skipped existing ${mdFile.basename}.pdf`, buildSubStatus());
+                                        continue;
+                                    }
+                                    progress.update(ni, `${ni + 1}/${totalNotes}: ${mdFile.basename}`, buildSubStatus());
+                                    try {
+                                        const buf = await this.generatePdfData(mdFile, false, {
+                                            isPreview: false,
+                                            ignorePageBreaks: true,
+                                            suppressFontNotice: true,
+                                            allowExportCacheReuse: false,
+                                            shouldCancel: () => ctrl.isCancelled()
+                                        });
+                                        if (ctrl.isCancelled()) break;
+                                        if (!buf) {
+                                            failed.push(mdFile.path);
+                                            continue;
+                                        }
+                                        if (safeOutDir) await this.ensureFolderPath(safeOutDir);
+                                        await this.app.vault.adapter.writeBinary(pdfPath, buf);
+                                        taskResult.outputs.push(pdfPath);
+                                        successCount++;
+                                        progress.update(ni + 1, `${ni + 1}/${totalNotes}: Saved ${mdFile.basename}.pdf`, buildSubStatus());
+                                    } catch (e) {
+                                        console.error(`Automation multi-note export error on "${mdFile.path}":`, e);
+                                        failed.push(mdFile.path);
+                                    }
+                                }
+                                if (failed.length > 0) taskResult.failedFiles = failed;
                             } else if (task.type === 'merge') {
                                 const rawNotes = Array.isArray(task.notes) ? task.notes : [];
                                 const resolvedFiles: TFile[] = [];
@@ -15457,8 +15867,13 @@ export default class PdfPlugin extends Plugin {
 
                     const failedTasks = result.tasks.filter(t => t.status === 'failed').length;
                     if (ctrl.isCancelled()) {
-                        result.status = 'partial';
-                        result.error = 'Cancelled by user';
+                        if (cancelMode === 'delete') {
+                            result.status = 'cancelled';
+                            result.error = 'Cancelled/deleted by user';
+                        } else {
+                            result.status = 'paused';
+                            result.error = 'Paused by user';
+                        }
                     } else if (failedTasks === 0) {
                         result.status = 'completed';
                     } else if (failedTasks < spec.tasks.length) {
@@ -15469,8 +15884,10 @@ export default class PdfPlugin extends Plugin {
                     result.finishedAt = new Date().toISOString();
                     await writeResult(result);
 
-                    // Remove finished file-based automation job so manual "Run queued job" or restart won't re-run it
-                    if (!inlineSpec && !ctrl.isCancelled()) {
+                    // Remove finished or deleted file-based automation job so manual "Run queued job" or restart won't re-run it.
+                    // If paused, keep export-job.json so it can be resumed.
+                    const shouldRemoveJobFile = !inlineSpec && (!ctrl.isCancelled() || cancelMode === 'delete');
+                    if (shouldRemoveJobFile) {
                         try {
                             if (await this.app.vault.adapter.exists(activeJobPath)) {
                                 let shouldDeleteJobFile = true;
@@ -17631,7 +18048,12 @@ class MultiNoteMergeModal extends Modal {
         cancelBtn.type = 'button';
         cancelBtn.addEventListener('click', () => this.close());
 
-        const exportBtn = footerRow.createEl('button', { text: 'Export merged PDF', cls: 'mod-cta' });
+        const exportBtn = footerRow.createEl('button', {
+            text: (this.modalOptions as { separateMode?: boolean }).separateMode
+                ? 'Export separate PDFs'
+                : 'Export merged PDF',
+            cls: 'mod-cta'
+        });
         exportBtn.type = 'button';
 
         let currentVisibleFiles: TFile[] = [];
@@ -17669,7 +18091,9 @@ class MultiNoteMergeModal extends Modal {
         const updateFooterAndOrder = () => {
             const count = this.selectedPaths.length;
             orderHeader.textContent = `Chapter order (${count} selected)`;
-            exportBtn.textContent = count > 0 ? `Export merged PDF (${count})` : 'Export merged PDF';
+            const isSeparate = !!(this.modalOptions as { separateMode?: boolean }).separateMode;
+            const baseLabel = isSeparate ? 'Export separate PDFs' : 'Export merged PDF';
+            exportBtn.textContent = count > 0 ? `${baseLabel} (${count})` : baseLabel;
             exportBtn.disabled = count === 0;
             sortAscBtn.disabled = count < 2;
             sortDescBtn.disabled = count < 2;
@@ -18005,7 +18429,11 @@ class MultiNoteMergeModal extends Modal {
             const outName = nameInput.value.trim() || 'Merged Notes';
             const outDir = dirInput.value.trim();
             this.close();
-            void this.plugin.exportMergedPdf(chosenFiles, outName, outDir);
+            if ((this.modalOptions as { separateMode?: boolean }).separateMode) {
+                void this.plugin.exportMultipleNotesToPdfs(chosenFiles, outDir);
+            } else {
+                void this.plugin.exportMergedPdf(chosenFiles, outName, outDir);
+            }
         });
 
         renderAvailableList();

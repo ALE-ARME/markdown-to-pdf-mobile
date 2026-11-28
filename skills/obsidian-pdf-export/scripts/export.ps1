@@ -1,6 +1,6 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
-    [string]$Target,
+    [string]$Targets,
 
     [ValidateSet("separate", "merged")]
     [string]$Mode = "separate",
@@ -22,31 +22,39 @@ if (-not $vault -or -not (Test-Path -LiteralPath $vault)) {
     throw "Vault path not found: $vault"
 }
 
-# Resolve target (exact relative path first, then recursive search by name)
-$candidate = Join-Path $vault ($Target -replace '/', '\')
-if (Test-Path -LiteralPath $candidate) {
-    $item = Get-Item -LiteralPath $candidate
-} else {
-    $matches = @(Get-ChildItem -LiteralPath $vault -Recurse -Filter "*$Target*" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike "*.pdf" })
-    if ($matches.Count -eq 0) {
-        throw "No note or folder matching '$Target' found in $vault"
-    }
-    if ($matches.Count -gt 1) {
-        $exact = @($matches | Where-Object { $_.BaseName -ieq $Target -or $_.Name -ieq $Target })
-        if ($exact.Count -eq 1) {
-            $item = $exact[0]
-        } else {
-            Write-Output "MULTIPLE_MATCHES:"
-            $matches | ForEach-Object { Write-Output ("- " + $_.FullName.Substring($vault.Length + 1).Replace('\', '/')) }
-            exit 2
-        }
+# Resolve each target (exact relative path first, then recursive search by name)
+$Target = @($Targets -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$items = @()
+foreach ($t in $Target) {
+    $candidate = Join-Path $vault ($t -replace '/', '\')
+    if (Test-Path -LiteralPath $candidate) {
+        $items += Get-Item -LiteralPath $candidate
     } else {
-        $item = $matches[0]
+        $outDirPrefix = ($settings.cli.defaultOutputDir -replace '/', '\') + '\'
+        $matches = @(Get-ChildItem -LiteralPath $vault -Recurse -Filter "*$t*" -ErrorAction SilentlyContinue | Where-Object {
+            (-not $_.FullName.StartsWith((Join-Path $vault $outDirPrefix), [System.StringComparison]::OrdinalIgnoreCase)) -and
+            ($_.PSIsContainer -or $_.Extension -ieq ".md")
+        })
+        if ($matches.Count -eq 0) {
+            throw "No note or folder matching '$t' found in $vault"
+        }
+        if ($matches.Count -gt 1) {
+            $exact = @($matches | Where-Object { $_.BaseName -ieq $t -or $_.Name -ieq $t })
+            if ($exact.Count -eq 1) {
+                $items += $exact[0]
+            } else {
+                Write-Output "MULTIPLE_MATCHES:"
+                $matches | ForEach-Object { Write-Output ("- " + $_.FullName.Substring($vault.Length + 1).Replace('\', '/')) }
+                exit 2
+            }
+        } else {
+            $items += $matches[0]
+        }
     }
 }
 
-$relPath = $item.FullName.Substring($vault.Length + 1).Replace('\', '/')
-Write-Output "Resolved: $relPath (IsDir: $($item.PSIsContainer))"
+$relPaths = @($items | ForEach-Object { $_.FullName.Substring($vault.Length + 1).Replace('\', '/') })
+Write-Output ("Resolved: " + ($relPaths -join ", "))
 
 # Enable plugin if missing
 $cpPath = "$vault\.obsidian\community-plugins.json"
@@ -72,23 +80,69 @@ if ($OptionsJson) {
     $overrides.PSObject.Properties | ForEach-Object { $options[$_.Name] = $_.Value }
 }
 
-$outDir = if ($OutputDir) { $OutputDir } elseif ($item.PSIsContainer) { "$($settings.cli.defaultOutputDir)/$($item.Name)" } else { $settings.cli.defaultOutputDir }
+# Merged exports always go to the root of the output dir (no subfolder per folder name)
+$outDir = if ($OutputDir) {
+    $OutputDir
+} elseif ($items.Count -eq 1 -and $items[0].PSIsContainer -and $Mode -eq "separate") {
+    "$($settings.cli.defaultOutputDir)/$($items[0].Name)"
+} else {
+    $settings.cli.defaultOutputDir
+}
 
-if ($item.PSIsContainer) {
+if ($items.Count -gt 1) {
+    if ($Mode -ne "merged") {
+        # Multi-target with separate mode: one task per note
+        $tasks = @()
+        for ($i = 0; $i -lt $items.Count; $i++) {
+            if ($items[$i].PSIsContainer) {
+                $tasks += @{
+                    type       = "folder"
+                    folderPath = $relPaths[$i]
+                    mode       = "separate"
+                    outputDir  = $outDir
+                }
+            } else {
+                $tasks += @{
+                    type       = "note"
+                    notePath   = $relPaths[$i]
+                    outputDir  = $outDir
+                    outputName = $items[$i].BaseName
+                }
+            }
+        }
+    } else {
+        # Multi-target merged: single merge task with all note paths
+        $noteTargets = @()
+        for ($i = 0; $i -lt $items.Count; $i++) {
+            if (-not $items[$i].PSIsContainer) {
+                $noteTargets += $relPaths[$i]
+            }
+        }
+        $task = @{
+            type       = "merge"
+            notes      = $noteTargets
+            outputDir  = $outDir
+            outputName = if ($OutputName) { $OutputName } else { "Merged Notes" }
+        }
+        $tasks = @($task)
+    }
+} elseif ($items[0].PSIsContainer) {
     $task = @{
         type       = "folder"
-        folderPath = $relPath
+        folderPath = $relPaths[0]
         mode       = $Mode
         outputDir  = $outDir
     }
+    $tasks = @($task)
 } else {
-    $outName = if ($OutputName) { $OutputName } else { $item.BaseName }
+    $outName = if ($OutputName) { $OutputName } else { $items[0].BaseName }
     $task = @{
         type       = "note"
-        notePath   = $relPath
+        notePath   = $relPaths[0]
         outputDir  = $outDir
         outputName = $outName
     }
+    $tasks = @($task)
 }
 
 $jobId = "agent-" + (Get-Date -Format "yyyyMMdd-HHmmss")
@@ -96,7 +150,7 @@ $job = @{
     jobId      = $jobId
     openResult = $false
     options    = $options
-    tasks      = @($task)
+    tasks      = $tasks
 }
 
 $json = ($job | ConvertTo-Json -Depth 10).Replace([string][char]0x00B0, '\u00b0')
