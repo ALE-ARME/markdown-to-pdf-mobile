@@ -14093,7 +14093,13 @@ export default class PdfPlugin extends Plugin {
         if (configuredRaw !== '') {
             const baseExport = configuredRaw.replace(/^\/+|\/+$/g, '');
             const rootName = isRoot ? vaultLabel : sourceFolder.name;
-            const candidate = baseExport === '' ? rootName : `${baseExport}/${rootName}`;
+            const alreadyEndsWithRoot = !isRoot && (
+                baseExport.toLowerCase() === rootName.toLowerCase() ||
+                baseExport.toLowerCase().endsWith('/' + rootName.toLowerCase())
+            );
+            const candidate = baseExport === ''
+                ? rootName
+                : (alreadyEndsWithRoot ? baseExport : `${baseExport}/${rootName}`);
             if (!isRoot && candidate.toLowerCase() === sourceFolder.path.toLowerCase()) {
                 return `${candidate} (PDF)`;
             }
@@ -15302,7 +15308,13 @@ export default class PdfPlugin extends Plugin {
                                     if (task.outputDir !== undefined) {
                                         const safeDir = this.sanitizeAutomationVaultPath(task.outputDir, true);
                                         if (safeDir === null) throw new Error(`Invalid outputDir: ${task.outputDir}`);
-                                        outputRoot = safeDir ? `${safeDir}/${folderName}` : folderName;
+                                        const alreadyEndsWithFolder = !isRoot && (
+                                            safeDir.toLowerCase() === folderName.toLowerCase() ||
+                                            safeDir.toLowerCase().endsWith('/' + folderName.toLowerCase())
+                                        );
+                                        outputRoot = safeDir
+                                            ? (alreadyEndsWithFolder ? safeDir : `${safeDir}/${folderName}`)
+                                            : folderName;
                                     }
                                     const mdFiles = this.collectMarkdownFilesRecursive(folder, outputRoot);
                                     if (mdFiles.length === 0) throw new Error(`No Markdown notes in folder: ${folder.path || '/'}`);
