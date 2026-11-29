@@ -63,7 +63,7 @@ interface PdfPluginSettings {
 }
 
 interface AutomationJobTask {
-    type: 'note' | 'folder' | 'merge';
+    type: 'note' | 'folder' | 'merge' | 'notes';
     notePath?: string;
     folderPath?: string;
     notes?: string[];
@@ -14414,6 +14414,14 @@ export default class PdfPlugin extends Plugin {
         this.lastPausedNotice = notice;
     }
 
+    private getAutomationPaths(): { jobPath: string; resultPath: string } {
+        const pluginDir = this.manifest.dir || normalizePath(`${this.app.vault.configDir}/plugins/${this.manifest.id}`);
+        return {
+            jobPath: normalizePath(`${pluginDir}/export-job.json`),
+            resultPath: normalizePath(`${pluginDir}/export-result.json`)
+        };
+    }
+
     async deleteAutomationJobFile(): Promise<void> {
         const { jobPath, resultPath } = this.getAutomationPaths();
         try {
@@ -15504,7 +15512,7 @@ export default class PdfPlugin extends Plugin {
                 }
 
                 const isMultiTask = spec.tasks.length > 1;
-                let cancelMode: 'pause' | 'delete' = 'pause';
+                let cancelMode = 'pause' as 'pause' | 'delete';
                 const isResumableJob = spec.tasks.some(t => t.type === 'notes' || (t.type === 'folder' && t.mode !== 'merged')) || spec.tasks.length > 1;
                 const progress = this.createBatchProgressNotice(
                     'Automation PDF export',
@@ -17895,6 +17903,7 @@ interface MultiNoteMergeModalOptions {
     defaultOutputDir?: string;
     title?: string;
     folderScopeMode?: boolean;
+    separateMode?: boolean;
 }
 
 class MultiNoteMergeModal extends Modal {
