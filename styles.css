@@ -10,12 +10,13 @@
 .pdf-export-root {
     --pdf-content-width: 700px;
     --pdf-landscape-width: 700px;
+
     width: var(--pdf-content-width);
     max-width: var(--pdf-content-width);
     box-sizing: border-box;
     margin: 0;
     padding: 0;
-    color: var(--text-normal, #000000);
+    color: var(--text-normal, #000);
 }
 
 .pdf-export-root.pdf-export-hidden-root {
@@ -28,44 +29,46 @@
 }
 
 .pdf-export-root.pdf-theme-css.pdf-mode-dark {
-    background-color: var(--background-primary, #000000);
-    color: var(--text-normal, #ffffff);
+    background-color: var(--background-primary, #000);
+    color: var(--text-normal, #fff);
 }
 
 .pdf-export-root.pdf-theme-css.pdf-mode-light {
-    background-color: var(--background-primary, #ffffff);
-    color: var(--text-normal, #000000);
+    background-color: var(--background-primary, #fff);
+    color: var(--text-normal, #000);
 }
 
 .pdf-export-root.pdf-theme-dark {
-    --background-primary: #000000;
-    background-color: #000000;
-    color: var(--text-normal, #ffffff);
+    --background-primary: #000;
+
+    background-color: #000;
+    color: var(--text-normal, #fff);
 }
 
 .pdf-export-root.pdf-theme-light {
-    --background-primary: #ffffff;
-    background-color: #ffffff;
-    color: var(--text-normal, #000000);
+    --background-primary: #fff;
+
+    background-color: #fff;
+    color: var(--text-normal, #000);
 }
 
 .pdf-export-root.pdf-mode-dark .markdown-preview-view,
 .pdf-export-root.pdf-mode-dark .markdown-rendered {
-    color: var(--text-normal, #ffffff);
+    color: var(--text-normal, #fff);
 }
 
 .pdf-export-root.pdf-mode-light .markdown-preview-view,
 .pdf-export-root.pdf-mode-light .markdown-rendered {
-    color: var(--text-normal, #000000);
+    color: var(--text-normal, #000);
 }
 
 .pdf-export-root.pdf-contrast-dark {
     --background-primary-alt: #0f0f0f;
     --background-secondary: #141414;
     --background-secondary-alt: #1f1f1f;
-    --background-modifier-border: #333333;
-    --background-modifier-border-hover: #444444;
-    --text-normal: #ffffff;
+    --background-modifier-border: #333;
+    --background-modifier-border-hover: #444;
+    --text-normal: #fff;
     --text-muted: #b3b3b3;
     --text-faint: #787878;
     --code-background: #18181b;
@@ -93,6 +96,7 @@ body .pdf-export-root.pdf-export-root.pdf-custom-font .markdown-rendered,
 body .pdf-export-root.pdf-export-root.pdf-custom-font .inline-title {
     --font-text: var(--pdf-custom-font-family);
     --font-interface: var(--pdf-custom-font-family);
+
     font-family: var(--pdf-custom-font-family);
 }
 
@@ -118,11 +122,11 @@ body .pdf-export-root.pdf-export-root .mod-header .pdf-export-title {
 }
 
 body .pdf-export-root.pdf-export-root .pdf-frontmatter-card {
-    margin: 0 0 18px 0;
+    margin: 0 0 18px;
     padding: 10px 14px;
-    border: 1px solid rgba(0, 0, 0, 0.14);
+    border: 1px solid rgb(0, 0, 0, 0.14);
     border-radius: 6px;
-    background-color: rgba(0, 0, 0, 0.025);
+    background-color: rgb(0, 0, 0, 0.025);
     font-size: 0.88em;
     line-height: 1.45;
     box-sizing: border-box;
@@ -130,8 +134,8 @@ body .pdf-export-root.pdf-export-root .pdf-frontmatter-card {
 }
 
 body .pdf-export-root.pdf-export-root.pdf-mode-dark .pdf-frontmatter-card {
-    border-color: rgba(255, 255, 255, 0.16);
-    background-color: rgba(255, 255, 255, 0.04);
+    border-color: rgb(255, 255, 255, 0.16);
+    background-color: rgb(255, 255, 255, 0.04);
 }
 
 body .pdf-export-root.pdf-export-root .pdf-frontmatter-title {
@@ -139,15 +143,15 @@ body .pdf-export-root.pdf-export-root .pdf-frontmatter-title {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: rgba(0, 0, 0, 0.55);
-    margin: 0 0 8px 0;
+    color: rgb(0, 0, 0, 0.55);
+    margin: 0 0 8px;
     padding-bottom: 5px;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.09);
+    border-bottom: 1px solid rgb(0, 0, 0, 0.09);
 }
 
 body .pdf-export-root.pdf-export-root.pdf-mode-dark .pdf-frontmatter-title {
-    color: rgba(255, 255, 255, 0.65);
-    border-bottom-color: rgba(255, 255, 255, 0.10);
+    color: rgb(255, 255, 255, 0.65);
+    border-bottom-color: rgb(255, 255, 255, 0.10);
 }
 
 body .pdf-export-root.pdf-export-root .pdf-frontmatter-grid {
@@ -165,14 +169,14 @@ body .pdf-export-root.pdf-export-root .pdf-frontmatter-key {
     width: 28%;
     padding: 3px 10px 3px 0;
     font-weight: 600;
-    color: rgba(0, 0, 0, 0.65);
+    color: rgb(0, 0, 0, 0.65);
     vertical-align: top;
     word-break: normal;
     overflow-wrap: break-word;
 }
 
 body .pdf-export-root.pdf-export-root.pdf-mode-dark .pdf-frontmatter-key {
-    color: rgba(255, 255, 255, 0.72);
+    color: rgb(255, 255, 255, 0.72);
 }
 
 body .pdf-export-root.pdf-export-root .pdf-frontmatter-val {
@@ -198,13 +202,13 @@ body .pdf-export-root.pdf-export-root .pdf-frontmatter-pill {
     font-size: 0.92em;
     word-break: normal;
     overflow-wrap: break-word;
-    background-color: rgba(0, 0, 0, 0.07);
-    border: 1px solid rgba(0, 0, 0, 0.10);
+    background-color: rgb(0, 0, 0, 0.07);
+    border: 1px solid rgb(0, 0, 0, 0.10);
 }
 
 body .pdf-export-root.pdf-export-root.pdf-mode-dark .pdf-frontmatter-pill {
-    background-color: rgba(255, 255, 255, 0.10);
-    border-color: rgba(255, 255, 255, 0.14);
+    background-color: rgb(255, 255, 255, 0.10);
+    border-color: rgb(255, 255, 255, 0.14);
 }
 
 body .pdf-export-root.pdf-export-root > .pdf-batch-wrapper {
@@ -285,8 +289,10 @@ body .pdf-export-root.pdf-export-root > .pdf-batch-wrapper > .workspace-leaf-con
     overflow: visible;
     border: none;
     box-shadow: none;
+
     --file-line-width: 100%;
     --file-margins: 0px;
+
     background-color: transparent;
     color: inherit;
 }
@@ -395,22 +401,22 @@ body .pdf-export-root.pdf-export-root .image-layouts button[aria-current="true"]
 
 body .pdf-export-root.pdf-export-root.pdf-mode-dark .image-layouts button[aria-current="false"],
 body .pdf-export-root.pdf-export-root.pdf-theme-dark .image-layouts button[aria-current="false"] {
-    background-color: rgba(255, 255, 255, 0.34);
+    background-color: rgb(255, 255, 255, 0.34);
 }
 
 body .pdf-export-root.pdf-export-root.pdf-mode-dark .image-layouts button[aria-current="true"],
 body .pdf-export-root.pdf-export-root.pdf-theme-dark .image-layouts button[aria-current="true"] {
-    background-color: rgba(255, 255, 255, 0.85);
+    background-color: rgb(255, 255, 255, 0.85);
 }
 
 body .pdf-export-root.pdf-export-root.pdf-mode-light .image-layouts button[aria-current="false"],
 body .pdf-export-root.pdf-export-root.pdf-theme-light .image-layouts button[aria-current="false"] {
-    background-color: rgba(0, 0, 0, 0.22);
+    background-color: rgb(0, 0, 0, 0.22);
 }
 
 body .pdf-export-root.pdf-export-root.pdf-mode-light .image-layouts button[aria-current="true"],
 body .pdf-export-root.pdf-export-root.pdf-theme-light .image-layouts button[aria-current="true"] {
-    background-color: rgba(0, 0, 0, 0.65);
+    background-color: rgb(0, 0, 0, 0.65);
 }
 
 body .pdf-export-root.pdf-export-root pre,
@@ -444,8 +450,7 @@ body .pdf-export-root.pdf-export-root .el-table,
 body .pdf-export-root.pdf-export-root .table-wrapper,
 body .pdf-export-root.pdf-export-root .math-block,
 body .pdf-export-root.pdf-export-root .MathJax {
-    overflow-x: visible;
-    overflow-y: visible;
+    overflow: visible;
 }
 
 :where(.pdf-export-root table) {
@@ -480,9 +485,6 @@ body .pdf-export-root.pdf-export-root .markdown-rendered table.pdf-table-split-h
 body .pdf-export-root.pdf-export-root table.pdf-table-split-head > tr:last-child > th,
 body .pdf-export-root.pdf-export-root .markdown-rendered table.pdf-table-split-head > tr:last-child > th {
     border-bottom: 0 none transparent;
-    border-bottom-width: 0;
-    border-bottom-style: none;
-    border-bottom-color: transparent;
     box-shadow: none;
 }
 
@@ -597,12 +599,13 @@ body .pdf-export-root.pdf-export-root .markdown-preview-view.pdf-expand-reading-
     max-height: none;
     padding: 0;
     margin: 0;
-    overflow-y: auto;
-    overflow-x: visible;
+    overflow: visible auto;
     border: none;
     box-shadow: none;
+
     --file-line-width: 100%;
     --file-margins: 0px;
+
     background-color: transparent;
 }
 
@@ -643,7 +646,7 @@ body .pdf-settings-card .pdf-settings-card-body .pdf-hidden.pdf-hidden {
     background-color: var(--background-primary);
     margin-top: 2px;
     margin-bottom: 10px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 4px 12px rgb(0, 0, 0, 0.18);
 }
 
 .pdf-path-suggest-list.is-visible {
@@ -706,7 +709,6 @@ body .pdf-settings-card .pdf-settings-card-body .pdf-hidden.pdf-hidden {
 }
 
 .pdf-batch-notice-timer {
-    flex-shrink: 0;
     margin-left: 8px;
     font-size: 11px;
     color: var(--text-muted);
@@ -817,36 +819,36 @@ body .pdf-settings-card .pdf-settings-card-body .pdf-hidden.pdf-hidden {
     box-sizing: border-box;
     background-color: var(--background-secondary);
     border: 1px solid var(--background-modifier-border);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 1px 2px rgb(0, 0, 0, 0.08);
 }
 
 .theme-dark .pdf-settings-card {
     background-color: color-mix(in srgb, var(--background-secondary) 86%, var(--text-normal) 4.5%);
-    border-color: rgba(255, 255, 255, 0.07);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+    border-color: rgb(255, 255, 255, 0.07);
+    box-shadow: 0 2px 6px rgb(0, 0, 0, 0.22);
 }
 
 .theme-light .pdf-settings-card {
     background-color: color-mix(in srgb, var(--background-secondary) 78%, var(--background-primary) 22%);
-    border-color: rgba(0, 0, 0, 0.07);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.045);
+    border-color: rgb(0, 0, 0, 0.07);
+    box-shadow: 0 1px 4px rgb(0, 0, 0, 0.045);
 }
 
 .pdf-settings-card-header {
     padding: 13px 22px 11px 24px;
     border-bottom: 1px solid var(--background-modifier-border);
-    background-color: rgba(128, 128, 128, 0.04);
+    background-color: rgb(128, 128, 128, 0.04);
     box-sizing: border-box;
 }
 
 .theme-dark .pdf-settings-card-header {
-    border-bottom-color: rgba(255, 255, 255, 0.065);
-    background-color: rgba(255, 255, 255, 0.025);
+    border-bottom-color: rgb(255, 255, 255, 0.065);
+    background-color: rgb(255, 255, 255, 0.025);
 }
 
 .theme-light .pdf-settings-card-header {
-    border-bottom-color: rgba(0, 0, 0, 0.065);
-    background-color: rgba(0, 0, 0, 0.02);
+    border-bottom-color: rgb(0, 0, 0, 0.065);
+    background-color: rgb(0, 0, 0, 0.02);
 }
 
 .pdf-settings-card-title {
@@ -899,11 +901,11 @@ body.is-mobile .pdf-settings-card .pdf-settings-card-body .setting-item {
 }
 
 .theme-dark .pdf-settings-card-body .setting-item {
-    border-top-color: rgba(255, 255, 255, 0.06);
+    border-top-color: rgb(255, 255, 255, 0.06);
 }
 
 .theme-light .pdf-settings-card-body .setting-item {
-    border-top-color: rgba(0, 0, 0, 0.06);
+    border-top-color: rgb(0, 0, 0, 0.06);
 }
 
 body .pdf-settings-card .pdf-settings-card-body > .setting-item:first-child,
@@ -917,7 +919,7 @@ body.is-mobile .pdf-settings-card .pdf-settings-card-body > .setting-item:first-
 
 body .pdf-sidebar-root.pdf-sidebar-root {
     overflow-x: hidden;
-    padding: 14px 16px 20px 16px;
+    padding: 14px 16px 20px;
     box-sizing: border-box;
 }
 
@@ -935,14 +937,14 @@ body .pdf-sidebar-root.pdf-sidebar-root {
 
 .theme-dark .pdf-sidebar-root .pdf-defaults-bar {
     background-color: color-mix(in srgb, var(--background-secondary) 86%, var(--text-normal) 4.5%);
-    border-color: rgba(255, 255, 255, 0.07);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+    border-color: rgb(255, 255, 255, 0.07);
+    box-shadow: 0 2px 6px rgb(0, 0, 0, 0.22);
 }
 
 .theme-light .pdf-sidebar-root .pdf-defaults-bar {
     background-color: color-mix(in srgb, var(--background-secondary) 78%, var(--background-primary) 22%);
-    border-color: rgba(0, 0, 0, 0.07);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.045);
+    border-color: rgb(0, 0, 0, 0.07);
+    box-shadow: 0 1px 4px rgb(0, 0, 0, 0.045);
 }
 
 .pdf-sidebar-root .pdf-defaults-bar.has-overrides {
@@ -1270,7 +1272,7 @@ body .pdf-sidebar-root.pdf-sidebar-root .pdf-bookmark-level-item input[type="che
 .pdf-preview-page canvas {
     width: 100%;
     height: auto;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 2px 5px rgb(0, 0, 0, 0.2);
 }
 
 .pdf-preview-page-label {
@@ -1353,8 +1355,7 @@ body.is-mobile .setting-item-control .pdf-bookmark-level-item.pdf-bookmark-level
     max-height: var(--checkbox-size, 18px);
     flex: 0 0 var(--checkbox-size, 18px);
     margin: 0;
-    margin-inline-start: 0;
-    margin-inline-end: 0;
+    margin-inline: 0;
     padding: 0;
     box-sizing: border-box;
     cursor: pointer;
@@ -1487,7 +1488,7 @@ body.is-mobile .pdf-settings-tab-root.pdf-settings-tab-root .pdf-bookmark-levels
     border: 1px solid var(--background-modifier-border);
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
     body .pdf-settings-tab-root.pdf-settings-tab-root {
         padding-left: 16px;
         padding-right: 16px;
@@ -1862,7 +1863,7 @@ body .pdf-merge-available-row input[type="checkbox"].pdf-merge-available-cb.pdf-
     background-color: var(--background-primary);
     border: 1px solid var(--interactive-accent);
     border-radius: 6px;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 8px 22px rgb(0, 0, 0, 0.35);
     transform: scale(1.015);
     transition: transform 100ms ease, box-shadow 100ms ease;
     opacity: 0.96;
@@ -1914,7 +1915,6 @@ body .pdf-merge-available-row input[type="checkbox"].pdf-merge-available-cb.pdf-
     cursor: grab;
     touch-action: none;
     user-select: none;
-    -webkit-user-select: none;
     color: var(--text-muted);
 }
 
