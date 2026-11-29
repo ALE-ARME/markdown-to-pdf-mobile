@@ -83,7 +83,16 @@ To keep single-note previews, long multi-page documents, and recursive folder ex
 
 ## Installation
 
-### Manual Installation
+### From Obsidian Community Plugins (Recommended)
+1. **Direct Link:** Click [obsidian://show-plugin?id=markdown-to-pdf-mobile](obsidian://show-plugin?id=markdown-to-pdf-mobile) to open the plugin directly inside Obsidian.
+2. **Manual Steps:**
+   - In Obsidian, open **Settings** (`Ctrl/Cmd + ,`).
+   - Go to **Community plugins** and ensure **Restricted mode** is turned **off**.
+   - Click **Browse** next to Community plugins.
+   - Search for **Markdown to PDF Mobile**.
+   - Click **Install**, then click **Enable**.
+
+### Manual Installation (GitHub Release)
 1. Go to the [latest release](https://github.com/ALE-ARME/markdown-to-pdf-mobile/releases/latest).
 2. Download `main.js`, `manifest.json`, and `styles.css`.
 3. Create a folder named `markdown-to-pdf-mobile` in your vault's `.obsidian/plugins/` directory.

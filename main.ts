@@ -659,21 +659,21 @@ export default class PdfPlugin extends Plugin {
             this.registerView(PDF_SIDEBAR_VIEW, (leaf) => new PdfSidebarView(leaf, this));
             this.addSettingTab(new PdfPluginSettingTab(this.app, this));
             this.addRibbonIcon('file-down', 'PDF settings', () => { void this.activateView(); });
-            this.addCommand({ id: 'export-pdf', name: 'Export current note to PDF', callback: () => { void this.exportToPdf(); } });
-            this.addCommand({ id: 'open-pdf-sidebar', name: 'Open PDF settings sidebar', callback: () => { void this.activateView(); } });
+            this.addCommand({ id: 'export-pdf', name: 'Export current note', callback: () => { void this.exportToPdf(); } });
+            this.addCommand({ id: 'open-pdf-sidebar', name: 'Open settings sidebar', callback: () => { void this.activateView(); } });
             this.addCommand({
                 id: 'export-folder-pdfs',
-                name: 'Export folder to separate PDF files',
+                name: 'Export folder (separate PDFs)',
                 callback: () => new FolderExportModal(this.app, this, 'separate').open()
             });
             this.addCommand({
                 id: 'export-folder-merged-pdf',
-                name: 'Export folder as a single merged PDF',
+                name: 'Export folder (single merged PDF)',
                 callback: () => new FolderExportModal(this.app, this, 'merged').open()
             });
             this.addCommand({
                 id: 'merge-notes-pdf',
-                name: 'Merge multiple notes into a single PDF',
+                name: 'Export multiple notes (single merged PDF)',
                 callback: () => new MultiNoteMergeModal(this.app, this).open()
             });
             this.addCommand({
@@ -683,22 +683,22 @@ export default class PdfPlugin extends Plugin {
             });
             this.addCommand({
                 id: 'copy-page-break-syntax',
-                name: 'Copy page break syntax to clipboard',
+                name: 'Copy page break syntax',
                 callback: () => { void this.copyPageBreakSyntaxToClipboard(); }
             });
             this.addCommand({
                 id: 'run-automation-job',
-                name: 'Run queued automation export job (export-job.json)',
+                name: 'Run automation job (export-job.json)',
                 callback: () => { void this.runAutomationJob(); }
             });
             this.addCommand({
                 id: 'delete-automation-job',
-                name: 'Delete queued automation export job (export-job.json)',
+                name: 'Delete automation job (export-job.json)',
                 callback: () => { void this.deleteAutomationJobFile(); }
             });
             this.addCommand({
                 id: 'resume-paused-pdf-export',
-                name: 'Resume paused PDF export',
+                name: 'Resume paused export',
                 callback: () => {
                     this.lastPausedNotice?.hide();
                     this.lastPausedNotice = null;
@@ -713,7 +713,7 @@ export default class PdfPlugin extends Plugin {
             });
             this.addCommand({
                 id: 'export-multiple-notes-separate-pdfs',
-                name: 'Export multiple notes as separate PDFs',
+                name: 'Export multiple notes (separate PDFs)',
                 callback: () => {
                     const active = this.getTargetMarkdownFile();
                     new MultiNoteMergeModal(this.app, this, {
@@ -728,7 +728,7 @@ export default class PdfPlugin extends Plugin {
             });
             this.addCommand({
                 id: 'clear-pdf-export-queue',
-                name: 'Clear queued PDF exports',
+                name: 'Clear export queue',
                 callback: () => {
                     const cleared = this.clearWorkQueue(false);
                     if (cleared > 0) {
