@@ -684,16 +684,13 @@ body .pdf-settings-card .pdf-settings-card-body .pdf-hidden.pdf-hidden {
 
 .pdf-batch-notice-root {
     width: 100%;
-    max-width: 100%;
-    min-width: 0;
+    max-width: 340px;
+    min-width: 240px;
     box-sizing: border-box;
     overflow: hidden;
-}
     display: flex;
     flex-direction: column;
     gap: 6px;
-    min-width: 240px;
-    max-width: 340px;
 }
 
 .pdf-batch-notice-header {
@@ -701,11 +698,6 @@ body .pdf-settings-card .pdf-settings-card-body .pdf-hidden.pdf-hidden {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-}
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
 }
 
 .pdf-batch-notice-title {
