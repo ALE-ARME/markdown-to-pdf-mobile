@@ -1956,3 +1956,40 @@ body.pdf-merge-dragging-active {
     margin-top: 3px;
     margin-bottom: 0;
 }
+
+/* --------------------------------------------------------------------------
+   Export Reading Hierarchy & Math Fit Helpers
+   -------------------------------------------------------------------------- */
+
+.pdf-export-wrapper-reset.pdf-export-wrapper-reset {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    visibility: visible !important;
+    content-visibility: visible !important;
+}
+
+.pdf-export-leaf-reset.pdf-export-leaf-reset {
+    display: block !important;
+    position: relative !important;
+    contain: none !important;
+}
+
+.pdf-export-sizer-reset.pdf-export-sizer-reset {
+    display: flow-root !important;
+}
+
+.pdf-export-content-visible.pdf-export-content-visible {
+    content-visibility: visible !important;
+}
+
+.pdf-math-fit-svg.pdf-math-fit-svg {
+    max-width: 100%;
+    height: auto;
+}
+
+.pdf-math-fit-block.pdf-math-fit-block {
+    max-width: 100%;
+}

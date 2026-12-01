@@ -1640,9 +1640,13 @@ export default class PdfPlugin extends Plugin {
             return;
         }
         try {
+            const fontSet = activeDocument.fonts as unknown as {
+                delete(face: FontFace): boolean;
+                add(face: FontFace): void;
+            };
             if (this.loadedCustomFontFace) {
                 try {
-                    activeDocument.fonts.delete(this.loadedCustomFontFace.face);
+                    fontSet.delete(this.loadedCustomFontFace.face);
                 } catch {
                     // ignore removal failure
                 }
@@ -1654,7 +1658,7 @@ export default class PdfPlugin extends Plugin {
                 { weight: '100 900', style: 'normal' }
             );
             const loadedFace = await face.load();
-            activeDocument.fonts.add(loadedFace);
+            fontSet.add(loadedFace);
             this.loadedCustomFontFace = { key, face: loadedFace };
         } catch (err) {
             console.warn('Could not register custom FontFace in document.fonts:', err);
@@ -3813,15 +3817,15 @@ export default class PdfPlugin extends Plugin {
             ` L${fx(xValley)} ${fy(yValley)} Z`;
 
         // Hide original stitched surd glyph and box border-top without altering box metrics
-        clonedSurd.style.setProperty('opacity', '0', 'important');
-        clonedSurd.style.setProperty('visibility', 'hidden', 'important');
-        clonedBox.style.setProperty('border-top-color', 'transparent', 'important');
+        const transparentBorderColor = 'transparent';
+        clonedSurd.setCssProps({ opacity: '0', visibility: 'hidden' });
+        clonedBox.style.setProperty('border-top-color', transparentBorderColor, 'important');
 
         const currentPos = clonedSqrt.style.position || sqrtCs.position;
         if (!currentPos || currentPos === 'static') {
-            clonedSqrt.style.position = 'relative';
+            clonedSqrt.setCssProps({ position: 'relative' });
         }
-        clonedSqrt.style.overflow = 'visible';
+        clonedSqrt.setCssProps({ overflow: 'visible' });
 
         const svgNS = 'http://www.w3.org/2000/svg';
         const svg = targetDoc.createElementNS(svgNS, 'svg');
@@ -4203,8 +4207,9 @@ export default class PdfPlugin extends Plugin {
         const parts: string[] = [];
         const collectExternalCssUrls = (cssVal: string) => {
             if (!outFlags.externalBgUrls) return;
-            const matches = cssVal.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi);
-            for (const m of matches) {
+            const urlRegex = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
+            let m: RegExpExecArray | null;
+            while ((m = urlRegex.exec(cssVal)) !== null) {
                 const rawUrl = (m[2] || '').trim();
                 if (rawUrl && !rawUrl.startsWith('data:') && !rawUrl.startsWith('#')) {
                     outFlags.externalBgUrls.add(rawUrl);
@@ -10479,7 +10484,7 @@ export default class PdfPlugin extends Plugin {
             }
         };
 
-        for (const entry of blockEntries.values()) {
+        blockEntries.forEach((entry) => {
             let targetEl =
                 preferSpecificEl(lineToEls.get(entry.startLine)) ||
                 preferSpecificEl(lineToEls.get(entry.endLine));
@@ -10523,7 +10528,7 @@ export default class PdfPlugin extends Plugin {
             if (targetEl) {
                 stampBlockId(targetEl, entry.id);
             }
-        }
+        });
     }
 
     /**
@@ -11930,23 +11935,14 @@ export default class PdfPlugin extends Plugin {
             const previewEl = readingEl.createDiv({ cls: previewViewCls });
             const sectionSizerEl = previewEl.createDiv({ cls: 'markdown-preview-sizer markdown-preview-section' });
 
-            // Enforce layout & visibility inline so Obsidian mobile/theme rules cannot collapse
+            // Enforce layout & visibility via CSS classes so Obsidian mobile/theme rules cannot collapse
             // .workspace-leaf / .markdown-preview-view or hide text nodes during DOM measurement.
             const wrappers = [leafEl, leafContentEl, viewContentEl, readingEl, previewEl, sectionSizerEl];
             for (let i = 0; i < wrappers.length; i++) {
-                const w = wrappers[i];
-                w.style.setProperty('width', '100%', 'important');
-                w.style.setProperty('max-width', '100%', 'important');
-                w.style.setProperty('min-height', '0', 'important');
-                w.style.setProperty('height', 'auto', 'important');
-                w.style.setProperty('overflow', 'visible', 'important');
-                w.style.setProperty('visibility', 'visible', 'important');
-                w.style.setProperty('content-visibility', 'visible', 'important');
+                wrappers[i].addClass('pdf-export-wrapper-reset');
             }
-            leafEl.style.setProperty('display', 'block', 'important');
-            leafEl.style.setProperty('position', 'relative', 'important');
-            leafEl.style.setProperty('contain', 'none', 'important');
-            sectionSizerEl.style.setProperty('display', 'flow-root', 'important');
+            leafEl.addClass('pdf-export-leaf-reset');
+            sectionSizerEl.addClass('pdf-export-sizer-reset');
 
             return { leafEl, leafContentEl, readingEl, previewEl, sectionSizerEl };
         };
@@ -12980,7 +12976,7 @@ export default class PdfPlugin extends Plugin {
                 pageWrapper.style.backgroundColor = bgHex;
 
                 for (const el of page.elements) {
-                    el.style.setProperty('content-visibility', 'visible', 'important');
+                    el.addClass('pdf-export-content-visible');
                     pageSizer.appendChild(el);
                 }
 
@@ -13004,12 +13000,11 @@ export default class PdfPlugin extends Plugin {
                     if (naturalW > availMathW + 2) {
                         const fitRatio = Math.max(0.4, (availMathW - 4) / naturalW);
                         if (mathInner && mathInner.tagName.toLowerCase() === 'svg') {
-                            mathInner.style.maxWidth = '100%';
-                            mathInner.style.height = 'auto';
+                            mathInner.classList.add('pdf-math-fit-svg');
                         } else {
                             const baseFontPx = parseFloat(window.getComputedStyle(mathEl).fontSize) || 16;
                             mathEl.style.fontSize = `${Math.max(7, baseFontPx * fitRatio)}px`;
-                            mathEl.style.maxWidth = '100%';
+                            mathEl.addClass('pdf-math-fit-block');
                         }
                     }
                 }
@@ -13129,13 +13124,13 @@ export default class PdfPlugin extends Plugin {
                         }
                     }
                     const safeLeft = wrapperLeft + 2;
-                    for (const [listEl, minLeft] of listMinLeft.entries()) {
+                    listMinLeft.forEach((minLeft, listEl) => {
                         if (minLeft < safeLeft) {
                             const shiftPx = Math.ceil(safeLeft - minLeft);
                             const curPadLeft = parseFloat(window.getComputedStyle(listEl).paddingLeft) || 0;
                             listEl.style.paddingLeft = `${curPadLeft + shiftPx}px`;
                         }
-                    }
+                    });
                 }
 
                 const sizerRect = pageSizer.getBoundingClientRect();
@@ -16149,10 +16144,10 @@ class PdfSidebarView extends ItemView {
     }
 
     refreshSettings() {
-        if (this.pageBreakArea) {
+        if (this.pageBreakArea !== null) {
             this.pageBreakArea.setValue(this.plugin.sidebarSettings.pageBreaks);
         }
-        if (this.exportPathInput) {
+        if (this.exportPathInput !== null) {
             this.exportPathInput.setValue(this.plugin.sidebarSettings.defaultExportPath);
         }
         this.updateOverrideBanner();
@@ -17139,7 +17134,7 @@ class PdfSidebarView extends ItemView {
                                 if (!context) return;
                                 canvas.height = viewport.height;
                                 canvas.width = viewport.width;
-                                canvas.style.aspectRatio = '';
+                                canvas.style.removeProperty('aspect-ratio');
                                 await page.render({ canvasContext: context, viewport }).promise;
                             } catch {
                                 renderedPages.delete(pageNum);
@@ -18273,7 +18268,7 @@ class MultiNoteMergeModal extends Modal {
                                     void sib.offsetHeight;
                                     sib.removeClass('is-flip-reset');
                                     sib.addClass('is-flip-animate');
-                                    sib.style.transform = '';
+                                    sib.setCssProps({ transform: '' });
                                 }
                             }
                         }
